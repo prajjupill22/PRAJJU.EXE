@@ -1,4 +1,4 @@
-# PRAJJU.EXE V100X
+# PRAJJU.EXE :)
 
 A Y2K / Windows-inspired personal operating system.
 
