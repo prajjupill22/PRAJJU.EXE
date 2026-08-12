@@ -1,26 +1,20 @@
-# PRAJJU.EXE :)
+# PRAJJU.EXE — V100X FINAL / HOLOFORGE ROBUST BUILD
 
-A Y2K / Windows-inspired personal operating system.
+This package preserves the PRAJJU.EXE aesthetic while integrating a safer HOLOFORGE camera/gesture layer.
 
-### Features
-- boot sequence
-- desktop shortcuts
-- fake START menu
-- My Computer file explorer
-- project case files
-- Journey.exe mission control
-- brain dump sticky notes
-- personal photo archive
-- employee ID card
-- live taskbar clock
-- responsive mobile layout
-- easter egg / cheat code
+### Navigation
+The left rail buttons now scroll/open their corresponding site sections.
 
-### Updating
-Keep using the same repository. Edit:
-- `index.html` for content
-- `styles.css` for visual changes
-- `script.js` for interactions
-- `assets/` for images
+### HOLOFORGE
+- Camera permission is requested independently of the 3D renderer.
+- Hand tracking loads only after camera success.
+- Visible diagnostics show CAMERA / HAND TRACK / WEBGL status.
+- 20 animation states.
+- Open palm / pinch / index / fist / swipe gestures.
+- Mouse fallback remains available.
+- Tiny non-blocking web/spider detail appears rarely as a decorative easter egg.
 
+### Deployment
+Replace `index.html`, `styles.css`, `script.js` and add/replace `holo.js`. Keep the existing `assets/` folder.
 
+Camera access requires HTTPS (GitHub Pages qualifies) or localhost.
