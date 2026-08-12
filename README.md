@@ -23,4 +23,4 @@ Keep using the same repository. Edit:
 - `script.js` for interactions
 - `assets/` for images
 
-Commit and push. GitHub Pages updates the same site.
+
