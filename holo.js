@@ -1,5 +1,5 @@
-/* PRAJJU.EXE // HOLOFORGE ROBUST CONTROLLER
-   Camera -> diagnostics -> MediaPipe -> Three.js are intentionally isolated.
+/* PRAJJU.EXE // HOLOFORGE CAMERA + GESTURE CONTROLLER
+   Built against the actual PRAJJU.EXE DOM IDs.
 */
 (() => {
   "use strict";
@@ -14,9 +14,9 @@
     hands: 0,
     animation: 0,
     specimen: 47,
-    lastSwipe: 0,
     prevX: null,
-    initialized: false
+    lastSwipe: 0,
+    quality: "CINEMATIC"
   };
 
   const ANIMS = [
@@ -26,231 +26,322 @@
     "WIND TUNNEL","SHIMMER","UNFURL","AURORA","SUPERNOVA"
   ];
 
-  function setText(sel, value) { const el=$(sel); if(el) el.textContent=value; }
-
-  function diagnostic(message, type="info") {
-    setText("#holoDiagnostic", message);
-    const el=$("#holoDiagnostic");
-    if(el) el.dataset.type=type;
+  function text(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value;
   }
 
-  function status(id, ok, text) {
-    const el=$(id);
-    if(!el) return;
-    el.textContent = (ok ? "✓ " : "✕ ") + text;
-    el.dataset.ok = ok ? "1" : "0";
-  }
+  function setAnimation(index) {
+    state.animation = (index + ANIMS.length) % ANIMS.length;
+    const name = ANIMS[state.animation];
 
-  function setAnimation(i) {
-    state.animation = (i + ANIMS.length) % ANIMS.length;
-    setText("#animationName", ANIMS[state.animation]);
-    setText("#behavior", ANIMS[state.animation]);
-    setText("#animCount", String(state.animation + 1).padStart(2,"0") + " / 20");
-    $$(".animation-list button").forEach((b,j)=>b.classList.toggle("active", j===state.animation));
-    window.dispatchEvent(new CustomEvent("prajju:holo-animation",{detail:{index:state.animation,name:ANIMS[state.animation]}}));
+    text("#holoAnim", name);
+    text("#holoMode", name);
+    text("#holoCount", `${String(state.animation + 1).padStart(2, "0")} / 20`);
+
+    $$(".holo-animations button").forEach((b, i) =>
+      b.classList.toggle("active", i === state.animation)
+    );
+
+    window.dispatchEvent(new CustomEvent("prajju:holo-animation", {
+      detail: { index: state.animation, name }
+    }));
   }
 
   function randomSpecimen() {
-    state.specimen = Math.floor(Math.random()*900)+100;
-    setText("#specimenNo", state.specimen);
-    setAnimation(Math.floor(Math.random()*ANIMS.length));
-    window.dispatchEvent(new CustomEvent("prajju:holo-random",{detail:{specimen:state.specimen}}));
+    state.specimen = Math.floor(Math.random() * 900) + 100;
+    text("#holoNo", String(state.specimen).padStart(3, "0"));
+    setAnimation(Math.floor(Math.random() * ANIMS.length));
+    window.dispatchEvent(new CustomEvent("prajju:holo-random", {
+      detail: { specimen: state.specimen }
+    }));
   }
 
-  function renderAnimationButtons() {
-    const box=$("#animationList");
-    if(!box) return;
-    box.innerHTML="";
-    ANIMS.forEach((name,i)=>{
-      const b=document.createElement("button");
-      b.type="button";
-      b.textContent=String(i+1).padStart(2,"0")+" // "+name;
-      b.addEventListener("click",()=>setAnimation(i));
-      box.appendChild(b);
+  function buildAnimationMatrix() {
+    const box = $("#holoAnimations");
+    if (!box) return;
+
+    box.innerHTML = "";
+    ANIMS.forEach((name, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${String(i + 1).padStart(2, "0")} // ${name}`;
+      button.addEventListener("click", () => setAnimation(i));
+      box.appendChild(button);
     });
+
     setAnimation(0);
   }
 
   async function enableCamera() {
-    const btn=$("#cameraBtn");
-    if(btn) btn.disabled=true;
-    diagnostic("REQUESTING CAMERA PERMISSION…");
-    status("#diagCamera",false,"REQUESTING");
+    const button = $("#holoCameraBtn");
+    const video = $("#holoCamera");
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      text("#holoTrack", "UNAVAILABLE");
+      text("#holoTip", "CAMERA API UNAVAILABLE // USE HTTPS");
+      return;
+    }
+
+    button?.setAttribute("disabled", "true");
+    text("#holoTrack", "REQUESTING");
+    text("#holoTip", "REQUESTING CAMERA PERMISSION…");
+
     try {
-      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("This browser/context does not expose camera access. Use HTTPS or localhost.");
+      if (state.stream) {
+        state.stream.getTracks().forEach(track => track.stop());
       }
-      if(state.stream) state.stream.getTracks().forEach(t=>t.stop());
-      const stream=await navigator.mediaDevices.getUserMedia({
-        video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},
-        audio:false
+
+      // This is deliberately the first async operation.
+      // Hand tracking and visual effects cannot block camera permission.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
       });
-      state.stream=stream;
-      const video=$("#camera");
-      if(video) {
-        video.srcObject=stream;
-        video.muted=true;
-        video.setAttribute("playsinline","");
-        await video.play();
+
+      state.stream = stream;
+
+      if (video) {
+        video.srcObject = stream;
+        video.muted = true;
+        video.autoplay = true;
+        video.playsInline = true;
+
+        try {
+          await video.play();
+        } catch (_) {
+          // Autoplay can be blocked; the stream itself is still valid.
+        }
       }
-      state.camera=true;
-      status("#diagCamera",true,"READY");
-      setText("#trackLabel","CAMERA");
-      if(btn) { btn.textContent="CAMERA ACTIVE"; btn.disabled=false; }
-      diagnostic("CAMERA READY // INITIALIZING HAND TRACKING…","ok");
-      await loadHandTracking(video);
-    } catch(err) {
-      console.error("[HOLOFORGE camera]",err);
-      state.camera=false;
-      if(btn){btn.disabled=false;btn.textContent="ENABLE CAMERA";}
-      status("#diagCamera",false,"BLOCKED");
-      setText("#trackLabel","BLOCKED");
-      diagnostic("CAMERA ERROR // "+(err?.message || "Permission denied"),"error");
+
+      state.camera = true;
+      text("#holoTrack", "CAMERA LIVE");
+      text("#holoTip", "CAMERA LIVE // LOADING HAND TRACKING…");
+
+      if (button) {
+        button.textContent = "CAMERA ACTIVE";
+        button.removeAttribute("disabled");
+      }
+
+      // Tracking is optional. Camera stays active even if this CDN/model fails.
+      loadHandTracking(video);
+    } catch (error) {
+      console.error("[HOLOFORGE] Camera error:", error);
+      state.camera = false;
+
+      if (button) {
+        button.textContent = "ENABLE CAMERA";
+        button.removeAttribute("disabled");
+      }
+
+      let message = "CAMERA ERROR";
+      if (error?.name === "NotAllowedError") {
+        message = "CAMERA BLOCKED // ALLOW CAMERA IN BROWSER";
+      } else if (error?.name === "NotFoundError") {
+        message = "NO CAMERA FOUND";
+      } else if (error?.name === "NotReadableError") {
+        message = "CAMERA BUSY // CLOSE OTHER CAMERA APPS";
+      } else if (error?.message) {
+        message = `CAMERA ERROR // ${error.message}`;
+      }
+
+      text("#holoTrack", "ERROR");
+      text("#holoTip", message);
     }
   }
 
   async function loadHandTracking(video) {
     try {
-      const mod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm");
-      const {HandLandmarker,FilesetResolver}=mod;
-      const vision=await FilesetResolver.forVisionTasks(
+      if (!video) throw new Error("HOLO camera element missing");
+
+      const { HandLandmarker, FilesetResolver } =
+        await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm");
+
+      const vision = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
       );
-      const landmarker=await HandLandmarker.createFromOptions(vision,{
-        baseOptions:{
-          modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate:"GPU"
+
+      const landmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU"
         },
-        runningMode:"VIDEO",
-        numHands:2,
-        minHandDetectionConfidence:.55,
-        minHandPresenceConfidence:.50,
-        minTrackingConfidence:.55
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: 0.55,
+        minHandPresenceConfidence: 0.50,
+        minTrackingConfidence: 0.55
       });
-      state.tracking=true;
-      status("#diagTracking",true,"READY");
-      diagnostic("HAND TRACKING READY // SHOW YOUR HAND","ok");
-      let lastTime=-1;
-      const loop=()=>{
-        if(!state.camera) return;
-        if(video && video.readyState>=2 && video.currentTime!==lastTime){
-          lastTime=video.currentTime;
-          try { processHands(landmarker.detectForVideo(video,performance.now()).landmarks || []); }
-          catch(e){ console.warn("[HOLOFORGE tracking]",e); }
+
+      state.tracking = true;
+      text("#holoTrack", "TRACKING");
+      text("#holoTip", "HAND TRACKING READY // SHOW YOUR HAND");
+
+      let lastVideoTime = -1;
+
+      const loop = () => {
+        if (!state.camera) return;
+
+        if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+
+          try {
+            const result = landmarker.detectForVideo(video, performance.now());
+            processHands(result.landmarks || []);
+          } catch (error) {
+            console.warn("[HOLOFORGE] tracking frame:", error);
+          }
         }
+
         requestAnimationFrame(loop);
       };
-      loop();
-    } catch(err) {
-      console.error("[HOLOFORGE tracking]",err);
-      status("#diagTracking",false,"FAILED");
-      diagnostic("CAMERA WORKS // HAND TRACKING FAILED — MOUSE MODE STILL AVAILABLE","error");
+
+      requestAnimationFrame(loop);
+    } catch (error) {
+      console.error("[HOLOFORGE] Hand tracking failed:", error);
+      state.tracking = false;
+
+      // IMPORTANT: the camera remains working.
+      text("#holoTrack", "CAMERA LIVE");
+      text("#holoTip", "CAMERA LIVE // HAND TRACKING UNAVAILABLE");
     }
   }
 
   function processHands(hands) {
-    state.hands=hands.length;
-    setText("#handsLabel",hands.length);
-    if(!hands.length) {
-      setText("#gestureTip","SHOW YOUR HAND // OPEN PALM TO AWAKEN");
+    state.hands = hands.length;
+    text("#holoHands", String(state.hands));
+
+    if (!hands.length) {
+      text("#holoTip", "SHOW YOUR HAND // OPEN PALM TO AWAKEN");
       return;
     }
-    const l=hands[0];
-    const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-    const up=(tip,pip)=>l[tip].y<l[pip].y;
-    const pinch=d(l[4],l[8])<.075;
-    const open=up(8,6)&&up(12,10)&&up(16,14)&&up(20,18);
-    const fist=!up(8,6)&&!up(12,10)&&!up(16,14)&&!up(20,18);
-    const indexOnly=up(8,6)&&!up(12,10)&&!up(16,14)&&!up(20,18);
 
-    const x=l[8].x;
-    if(state.prevX!==null) {
-      const dx=x-state.prevX;
-      if(Math.abs(dx)>.12 && performance.now()-state.lastSwipe>900) {
-        setAnimation(state.animation+(dx>0?1:-1));
-        state.lastSwipe=performance.now();
+    const hand = hands[0];
+
+    const distance = (a, b) =>
+      Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+    const up = (tip, pip) => hand[tip].y < hand[pip].y;
+
+    const pinch = distance(hand[4], hand[8]) < 0.075;
+    const openPalm =
+      up(8, 6) && up(12, 10) && up(16, 14) && up(20, 18);
+    const fist =
+      !up(8, 6) && !up(12, 10) && !up(16, 14) && !up(20, 18);
+    const indexOnly =
+      up(8, 6) && !up(12, 10) && !up(16, 14) && !up(20, 18);
+
+    const x = hand[8].x;
+
+    if (state.prevX !== null) {
+      const dx = x - state.prevX;
+
+      if (Math.abs(dx) > 0.12 && performance.now() - state.lastSwipe > 900) {
+        setAnimation(state.animation + (dx > 0 ? 1 : -1));
+        state.lastSwipe = performance.now();
       }
     }
-    state.prevX=x;
 
-    if(pinch) setText("#gestureTip","PINCH // SPECIMEN LINKED");
-    else if(open) { setText("#gestureTip","OPEN PALM // SPECIMEN AWAKENED"); setAnimation(2); }
-    else if(fist) { setText("#gestureTip","FIST // COLLAPSE"); setAnimation(0); }
-    else if(indexOnly) setText("#gestureTip","INDEX // ORBIT VECTOR");
-    else setText("#gestureTip","TRACKING // MOVE TO INTERACT");
+    state.prevX = x;
 
-    window.dispatchEvent(new CustomEvent("prajju:holo-hands",{detail:{hands,index:l[8],pinch,open,fist,indexOnly}}));
+    if (pinch) {
+      text("#holoTip", "PINCH // SPECIMEN LINKED");
+    } else if (openPalm) {
+      text("#holoTip", "OPEN PALM // SPECIMEN AWAKENED");
+      setAnimation(2);
+    } else if (fist) {
+      text("#holoTip", "FIST // COLLAPSE");
+      setAnimation(0);
+    } else if (indexOnly) {
+      text("#holoTip", "INDEX // ORBIT VECTOR");
+    } else {
+      text("#holoTip", "TRACKING // MOVE TO INTERACT");
+    }
+
+    window.dispatchEvent(new CustomEvent("prajju:holo-hands", {
+      detail: {
+        hands,
+        pinch,
+        openPalm,
+        fist,
+        indexOnly,
+        point: hand[8]
+      }
+    }));
   }
 
-  function setupNav() {
-    // App icons: actually navigate/scroll instead of being decorative.
-    $$(".rail-btn,[data-window]").forEach(btn=>{
-      if(btn.dataset.holoBound) return;
-      btn.dataset.holoBound="1";
-      btn.addEventListener("click",e=>{
-        const target=btn.dataset.window;
-        if(target==="holo"){
-          const w=$("#holoWindow");
-          if(w) w.style.display="";
-          window.scrollTo({top:0,behavior:"smooth"});
-        } else {
-          const el=document.getElementById(target);
-          if(el) el.scrollIntoView({behavior:"smooth",block:"center"});
+  function setupControls() {
+    $("#holoCameraBtn")?.addEventListener("click", enableCamera);
+    $("#holoRandom")?.addEventListener("click", randomSpecimen);
+
+    $("#holoQualityBtn")?.addEventListener("click", () => {
+      const order = ["CINEMATIC", "PERFORMANCE", "ULTRA"];
+      const next = order[(order.indexOf(state.quality) + 1) % order.length];
+      state.quality = next;
+
+      const button = $("#holoQualityBtn");
+      if (button) button.textContent = `QUALITY: ${next}`;
+      text("#holoQuality", next);
+    });
+
+    // Cursor fallback / subtle interaction with the flower renderer.
+    $("#holoStage")?.addEventListener("pointermove", event => {
+      const stage = $("#holoStage");
+      const rect = stage.getBoundingClientRect();
+
+      window.dispatchEvent(new CustomEvent("prajju:holo-pointer", {
+        detail: {
+          x: ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+          y: -((event.clientY - rect.top) / rect.height - 0.5) * 2
         }
-        $$(".rail-btn").forEach(x=>x.classList.remove("active"));
-        if(btn.classList.contains("rail-btn")) btn.classList.add("active");
-      });
+      }));
     });
   }
 
-  function addCuteSpiderDetail() {
-    if($("#spideyWeb")) return;
-    const web=document.createElement("div");
-    web.id="spideyWeb";
-    web.innerHTML='<span class="web-line"></span><span class="spidey">•ᴗ•</span>';
+  function addTinyEasterEgg() {
+    if ($("#spideyWeb")) return;
+
+    const web = document.createElement("div");
+    web.id = "spideyWeb";
+    web.innerHTML =
+      '<span class="web-line"></span><span class="spidey">•ᴗ•</span>';
     document.body.appendChild(web);
-    // Rare, tiny decorative appearance; never obstructs UI.
-    setInterval(()=>{
-      if(Math.random()>.18) return;
+
+    // Very occasional, deliberately tiny decoration.
+    setInterval(() => {
+      if (Math.random() > 0.15) return;
       web.classList.add("show");
-      setTimeout(()=>web.classList.remove("show"),1800);
-    },9000);
+      setTimeout(() => web.classList.remove("show"), 1800);
+    }, 12000);
   }
 
   function init() {
-    renderAnimationButtons();
-    setupNav();
-    addCuteSpiderDetail();
+    buildAnimationMatrix();
+    setupControls();
+    addTinyEasterEgg();
 
-    $("#cameraBtn")?.addEventListener("click",enableCamera);
-    $("#randomBtn")?.addEventListener("click",randomSpecimen);
+    text("#holoTrack", "WAITING");
+    text("#holoHands", "0");
+    text("#holoTip", "INITIALIZE CAMERA OR MOVE YOUR CURSOR");
 
-    // Make lab window controls functional without depending on renderer.
-    $("#labMin")?.addEventListener("click",()=>$("#holoWindow")?.classList.toggle("minimized"));
-    $("#labMax")?.addEventListener("click",()=>$("#holoWindow")?.classList.toggle("maximized"));
-    $("#labClose")?.addEventListener("click",()=>{
-      const w=$("#holoWindow"); if(w) w.style.display="none";
-      diagnostic("LAB CLOSED // USE ◈ LAB TO RETURN");
-    });
-
-    // Mouse fallback.
-    const viewport=$("#viewport");
-    viewport?.addEventListener("pointermove",e=>{
-      const r=viewport.getBoundingClientRect();
-      window.dispatchEvent(new CustomEvent("prajju:holo-pointer",{
-        detail:{x:((e.clientX-r.left)/r.width-.5)*3,y:-((e.clientY-r.top)/r.height-.5)*2}
-      }));
-    });
-
-    status("#diagCamera",false,"OFFLINE");
-    status("#diagTracking",false,"WAITING");
-    status("#diagWebgl",!!window.WebGLRenderingContext,"READY");
-    diagnostic("SYSTEM READY // CAMERA OFFLINE");
-    state.initialized=true;
+    console.info("[PRAJJU.EXE] HOLOFORGE initialized against live DOM.");
   }
 
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
-  else init();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 
-  window.PRAJJU_HOLO={enableCamera,setAnimation,randomSpecimen,state};
+  window.PRAJJU_HOLO = {
+    enableCamera,
+    setAnimation,
+    randomSpecimen,
+    state
+  };
 })();
