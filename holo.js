@@ -103,7 +103,7 @@ function animate(now){
  let scale=baseScale, sway=0, rot=.002;
  if(a===0){scale=baseScale*(.92+.035*Math.sin(t*1.2))}
  if(a===1){sway=Math.sin(t*1.5)*.13;flower.rotation.z=sway}
- if(a===2){scale=baseScale*(1+.12*Math.sin(t*5)*Math.exp(-((t%3)-1.5)**2));}
+ if(a===2){scale=baseScale*(1+.12*Math.sin(t*5)*Math.exp(-Math.pow((t%3)-1.5,2)));}
  if(a===3){flower.rotation.y+=dt*.7}
  if(a===4){scale=baseScale*(1+.08*Math.sin(t*3.2))}
  if(a===5){petals.forEach((p,i)=>p.rotation.x=.25*Math.sin(t*2+i*.7))}
