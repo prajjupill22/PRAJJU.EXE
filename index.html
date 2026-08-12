@@ -22,6 +22,7 @@
     <button class="desktop-icon" data-open="journey"><b>⛰️</b>Journey.exe</button>
     <button class="desktop-icon" data-open="brain"><b>📄</b>brain_dump.txt</button>
     <button class="desktop-icon" data-open="archive"><b>📸</b>Archive</button>
+    <button class="desktop-icon" data-open="holo"><b>🌸</b>HOLOFORGE</button>
     <button class="desktop-icon" data-open="contact"><b>✉️</b>Contact.exe</button>
   </div>
 
@@ -119,17 +120,37 @@
       </div>
     </article>
 
+    <article class="window holo-window" id="holo">
+      <header><span>HOLOFORGE // BOTANICAL LAB</span><div><button data-min>—</button><button data-max>□</button><button data-close>×</button></div></header>
+      <div class="holo-body"><section class="holo-stage" id="holoStage">
+        <canvas id="holoCanvas"></canvas><div class="holo-grid"></div>
+        <div class="holo-corner holo-tl">BOTANICAL SPECIMEN / ACTIVE<br><span id="holoQuality">CINEMATIC</span></div>
+        <div class="holo-corner holo-tr">TRACK <span id="holoTrack">WAITING</span><br>HANDS <span id="holoHands">0</span></div>
+        <div class="holo-specimen"><small>SPECIMEN</small><b id="holoNo">047</b><em id="holoAnim">DORMANT</em></div>
+        <div class="holo-tip" id="holoTip">INITIALIZE CAMERA OR MOVE YOUR CURSOR</div><video id="holoCamera" autoplay playsinline muted></video>
+      </section>
+      <aside class="holo-panel"><b class="holo-title">BOTANICAL LAB</b>
+        <div class="holo-readout"><span>FORM</span><b id="holoForm">UNKNOWN FLORA</b></div>
+        <div class="holo-readout"><span>ENERGY</span><i class="holo-meter"><i id="holoEnergy"></i></i></div>
+        <div class="holo-readout"><span>MODE</span><b id="holoMode">DORMANT</b></div>
+        <div class="holo-block"><label>GESTURE MAP</label><p><kbd>OPEN PALM</kbd> awaken / bloom</p><p><kbd>PINCH</kbd> link / attract</p><p><kbd>INDEX</kbd> orbit vector</p><p><kbd>FIST</kbd> collapse / reset</p><p><kbd>SWIPE</kbd> change animation</p></div>
+        <div class="holo-block"><label>ANIMATION MATRIX <span id="holoCount">01 / 20</span></label><div id="holoAnimations" class="holo-animations"></div></div>
+        <div class="holo-controls"><button id="holoCameraBtn">ENABLE CAMERA</button><button id="holoRandom">RANDOM SPECIMEN</button><button id="holoQualityBtn">QUALITY: CINEMATIC</button></div>
+        <div class="holo-note"><b>FIELD NOTE // 047</b><br>A tiny digital garden hiding inside a very questionable operating system.</div>
+      </aside></div>
+      <footer class="holo-footer"><span>HOLOFORGE 2.0</span><span>LOCAL VISION</span><span>WEBGL</span><span>NO DATA LEAVES YOUR BROWSER*</span></footer>
+    </article>
+
     <article class="window contact" id="contact">
       <header><span>CONTACT.EXE</span><div><button data-min>—</button><button data-max>□</button><button data-close>×</button></div></header>
       <div class="body"><h2>Say hi.</h2><p>Ideas, projects, weird internet finds — all welcome.</p><div class="links"><a href="mailto:prajjuarcade@gmail.com">✉ EMAIL</a><a href="https://github.com/prajjupill22" target="_blank">◈ GITHUB</a><a href="https://instagram.com/thegratefulpr26" target="_blank">◎ INSTAGRAM</a></div></div>
     </article>
   </section>
-
-  <footer><button id="start">▣ START</button><span>♫ lofi beats to design / code to</span><span id="clock"></span></footer>
-  <nav class="start-menu" id="menu"><b>PRAJJU OS</b><small>PERSONAL EDITION</small><button data-open="computer">🖥 My Computer</button><button data-open="projects">📁 Projects</button><button data-open="journey">⛰ Journey.exe</button><button data-open="brain">📄 brain_dump.txt</button><button data-open="archive">📸 Personal Archive</button><button data-open="contact">✉ Contact</button><em>system status: OK-ish</em></nav>
+  <footer><span>♫ lofi beats to design / code to</span><span id="clock"></span><span>PRAJJU.EXE // PERSONAL EDITION</span></footer>
   <div class="toast" id="toast"></div>
   <div class="cheat" id="cheat">↑ ↑ ↓ ↓ ← → ← → B A<br><small>CHEAT MODE // YOU FOUND NOTHING</small></div>
 </main>
 <script src="script.js"></script>
+<script type="module" src="holo.js"></script>
 </body>
 </html>
